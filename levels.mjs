@@ -40,12 +40,29 @@ export function collapse(bytes,remove){
  for(const part of pieces){result.set(part,offset);offset+=part.length}
  return result
 }
-export async function* levelFiles(files,limit,stats){
- const index=new Map(),roots=[],seen=new Set()
+export function liteInputs(files){
+ const tiles=[],metadata=[]
  for(const file of files){
+  const path=file.webkitRelativePath
+  if(!path||path.includes('\\')||path.split('/').some(part=>!part||part==='.'||part==='..'))continue
+  if(/^[^/]+\/metadata\.xml$/i.test(path))metadata.push(file)
+  else if(/^[^/]+\/data\/(?:[^/]+\/)*[^/]+\.osgb$/i.test(path))tiles.push(file)
+ }
+ const root=metadata[0]?.webkitRelativePath.split('/')[0]
+ const valid=metadata.length===1&&tiles.length>0&&tiles.every(f=>f.webkitRelativePath.startsWith(root+'/'))
+ return {tiles,metadata:metadata[0],valid,ignored:files.length-tiles.length-metadata.length}
+}
+export async function* levelFiles(files,limit,stats){
+ const {tiles,metadata,valid}=liteInputs(files)
+ if(!valid)throw Error('请选择完整的 OSGB 项目根目录')
+ yield {file:metadata}
+ if(limit==='all'){
+  for(const file of tiles)yield {file}
+  return
+ }
+ const index=new Map(),roots=[],seen=new Set()
+ for(const file of tiles){
   const path=file.webkitRelativePath.toLowerCase()
-  if(!path.endsWith('.osgb')){yield {file};continue}
-  if(!/^(?:[^/]+\/)?data\//.test(path))throw Error('项目根目录外层含有其他 OSGB，请单独选择源项目')
   if(index.has(path))throw Error('瓦片路径重名')
   index.set(path,file)
   if(path.split('/').at(-2)===path.split('/').at(-1).slice(0,-5))roots.push(path)

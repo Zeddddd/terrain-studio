@@ -37,15 +37,14 @@ function refreshPlacement(state){
  active.alignment=state
  const mat=state?.matrix||identity
  locateMeshes(mat)
- const box=active.bounds.makeEmpty(),v=new V()
- samples=[]
- for(const {geometry:g} of active.parts){
-  const pos=g.attributes.position,b=g.index.array
-  for(let j=0;j<pos.count;j++)box.expandByPoint(v.fromBufferAttribute(pos,j).applyMatrix4(mat))
-  for(let i=0;i<b.length;i+=3*Math.max(1,Math.ceil(active.faces/50000))){
-   const a=b[i],d=b[i+1],c=b[i+2]
-   v.set((pos.getX(a)+pos.getX(d)+pos.getX(c))/3,(pos.getY(a)+pos.getY(d)+pos.getY(c))/3,(pos.getZ(a)+pos.getZ(d)+pos.getZ(c))/3).applyMatrix4(mat)
-   samples.push([v.x,v.z])
+ const box=active.bounds,v=new V()
+ samples=sampleFaces(active,state?.matrix)
+ if(!state)box.copy(active.rawBounds)
+ else{
+  box.makeEmpty()
+  for(const {geometry:g} of active.parts){
+   const pos=g.attributes.position
+   for(let j=0;j<pos.count;j++)box.expandByPoint(v.fromBufferAttribute(pos,j).applyMatrix4(mat))
   }
  }
  box.getCenter(center)
@@ -63,18 +62,23 @@ function savedRefs(kind){
 }
 function choosePivot(){
  const s=editing
- if(s.pivotType==='first')return savedRefs(s.kind)[0]||s.origin
- if(s.pivotType==='pick')return s.custom||s.origin
+ if(s.pivotType==='first')return savedRefs(s.kind)[0]
+ if(s.pivotType==='pick')return s.custom
  return s.origin
+}
+function needsPivot(s){return s.pivotType==='pick'&&!s.custom}
+function canApplyTilt(){
+ return !!choosePivot()&&!editing.original&&!editing.dirty&&editing.angles.every(v=>Number.isFinite(v)&&Math.abs(v)<=180)
 }
 function openAlignment(){
  if(!active||editing)return
- if(tool)return toast('请先完成或取消当前裁切')
+ if(tool||drag)return toast('请先完成或取消当前裁切')
+ releasePan();releaseSpace()
  endComparison()
  const state=active.alignment
- editing={origin:active.rawCenter.clone(),dirty:false,kind:state?.kind||'vertical',angles:state?.angles.slice()||[0,0,0],
+ editing={origin:active.rawBounds.getCenter(new V()),dirty:false,kind:state?.kind||'vertical',angles:state?.angles.slice()||[0,0,0],
   vertical:state?.vertical.slice()||[],plane:state?.plane.slice()||[],pivotType:state?.pivotType||'center',
-  custom:state?.custom,selectPivot:false,original:false,blocked:[],down:null}
+  matrix:state?.matrix||identity,custom:state?.custom,original:false,blocked:[],down:null}
  for(const id of ['rect','poly','clear','keep','dxf','crop','review','reset','importModel','osgb','alignOpen']){
   if(!$(id).disabled){editing.blocked.push(id);$(id).disabled=true}
  }
@@ -85,9 +89,9 @@ function openAlignment(){
 }
 function closeAlignment(apply){
  const s=editing
- if(!s)return
- const pivot=choosePivot().clone()
- const next=s.angles.some(v=>Math.abs(v)>1e-10)?{angles:s.angles.slice(),kind:s.kind,pivot,matrix:rotateAt(s.angles,pivot),
+ if(!s||(apply&&!canApplyTilt()))return
+ const pivot=choosePivot()?.clone()
+ const next=apply&&s.angles.some(v=>Math.abs(v)>1e-10)?{angles:s.angles.slice(),kind:s.kind,pivot,matrix:rotateAt(s.angles,pivot),
   vertical:s.vertical,plane:s.plane,custom:s.custom,pivotType:s.pivotType}:null
  const different=!(next?.matrix||identity).equals(active.alignment?.matrix||identity)
  for(const id of s.blocked)$(id).disabled=false
@@ -101,12 +105,21 @@ function closeAlignment(apply){
   if(apply)active.alignment=next
   locateMeshes(active.alignment?.matrix||identity);render()
  }
+ // A fit around a distant preview pivot can leave the restored model off screen.
+ const shown=s.original?identity:s.matrix
+ if(!shown.equals(active.alignment?.matrix||identity)){
+  const screen=center.clone().project(cam)
+  if(Math.max(Math.abs(screen.x),Math.abs(screen.y),Math.abs(screen.z))>1)fit(cam.getWorldDirection(new V()).y<-.999)
+ }
 }
 function changeKind(kind){
  const s=editing
  if(s.kind!==kind)s.dirty=kind!=='manual'&&savedRefs(kind).length>0
- s.kind=kind;s.selectPivot=false
- if(s.pivotType==='first'&&kind==='manual')s.pivotType='center'
+ if(s.pivotType==='first'&&kind==='manual'){
+  s.custom=choosePivot()?.clone()
+  s.pivotType='pick'
+ }
+ s.kind=kind
  $('pivotType').value=s.pivotType
  $('pivotType').options[1].disabled=kind==='manual'
  for(const b of $('alignModes').children)b.classList.toggle('active',b.dataset.kind===kind)
@@ -124,11 +137,11 @@ function drawReferences(){
  const refs=s.kind==='manual'?[]:savedRefs(s.kind)
  const m=s.original?identity:s.matrix
  const pivot=choosePivot()
- if($('guides').checked){
+ if(pivot&&$('guides').checked){
   const dy=active.bounds.getSize(new V()).length()*.4
   line(project(pivot.clone().addScaledVector(upAxis,-dy)),project(pivot.clone().addScaledVector(upAxis,dy)),'#f9c477','5 4')
  }
- pin(project(pivot),'基点','#f9c477')
+ if(pivot)pin(project(pivot),'基点','#f9c477')
  let prev
  refs.forEach((v,i)=>{
   const p=v.clone().applyMatrix4(m),screen=project(p)
@@ -145,15 +158,17 @@ function previewTilt(original=false,except=-1){
  const s=editing
  s.original=original
  const refs=savedRefs(s.kind),pivot=choosePivot()
- s.matrix=rotateAt(s.angles,pivot)
+ // Keep the last preview still while the user selects a missing pivot.
+ if(pivot)s.matrix=rotateAt(s.angles,pivot)
  locateMeshes(original?identity:s.matrix)
  $('before').classList.toggle('active',original)
  txt('before',original?'返回预览':'对比原始')
  $('pivotType').value=s.pivotType
- $('repick').hidden=s.pivotType!=='pick'||s.selectPivot
- txt('pivotInfo',s.selectPivot?'点击模型表面指定固定点':localXYZ(pivot).map(n=>n.toFixed(3)).join(' / ')+' m')
- grid.visible=$('guides').checked
- grid.position.copy(pivot);grid.scale.setScalar(active.bounds.getSize(new V()).length()/8000)
+ $('repick').hidden=s.pivotType!=='pick'||!pivot
+ txt('pivotInfo',pivot?localXYZ(pivot).map(n=>n.toFixed(3)).join(' / ')+' m':needsPivot(s)?'点击模型表面指定固定点':'请先选取参考点')
+ grid.visible=!!pivot&&$('guides').checked
+ if(pivot)grid.position.copy(pivot)
+ grid.scale.setScalar(active.rawBounds.getSize(new V()).length()/(s.pivotType==='center'?8000:4000))
  s.angles.forEach((v,i)=>{
   if(except!==i)$('deg'+i).value=Number(v.toFixed(6))
   $('slide'+i).value=v
@@ -162,7 +177,7 @@ function previewTilt(original=false,except=-1){
  const pending=vertical&&refs.length%2
  const ready=vertical?refs.length>=2&&!pending:refs.length>=3
  $('solve').disabled=!ready;$('refUndo').disabled=$('refClear').disabled=!refs.length
- $('applyTilt').disabled=s.selectPivot||original||s.dirty||s.pivotType==='first'&&!refs.length
+ $('applyTilt').disabled=!canApplyTilt()
  const msg=[]
  if(!manual){
   if(vertical){
@@ -194,14 +209,14 @@ function previewTilt(original=false,except=-1){
   }catch(e){warnings.push(e.message)}
  }
  txt('alignWarning',warnings.join(' '))
- txt('hint',s.selectPivot?'点选基点':original?'原始模型 · 返回预览后可选点':manual?'拖动旋转视图 · 滚轮缩放':'单击取点 · 拖动旋转 · 右键平移 · 滚轮缩放')
+ txt('hint',original?'原始模型 · 返回预览后可选点':needsPivot(s)?'点选基点':manual?'拖动旋转视图 · 滚轮缩放':'单击取点 · 拖动旋转 · 右键平移 · 滚轮缩放')
  render()
 }
 on('alignOpen',openAlignment)
 on('alignCancel',()=>closeAlignment(false))
 on('applyTilt',()=>closeAlignment(true))
 on('before',()=>previewTilt(!editing.original))
-on('zero',()=>{editing.dirty=false;editing.angles=[0,0,0];editing.selectPivot=false;editing.pivotType='center';previewTilt()})
+on('zero',()=>{editing.dirty=false;editing.angles=[0,0,0];editing.pivotType='center';previewTilt()})
 on('refUndo',()=>{
  const refs=savedRefs(editing.kind)
  refs.pop();editing.dirty=!!refs.length;previewTilt()
@@ -215,9 +230,9 @@ on('solve',()=>{
 })
 for(const b of $('alignModes').children)b.onclick=()=>changeKind(b.dataset.kind)
 $('guides').onchange=()=>previewTilt(editing.original)
-on('repick',()=>{editing.selectPivot=true;previewTilt()})
+on('repick',()=>{editing.custom=null;previewTilt()})
 $('pivotType').onchange=()=>{
- editing.pivotType=val('pivotType');editing.selectPivot=editing.pivotType==='pick';previewTilt()
+ editing.pivotType=val('pivotType');editing.custom=null;previewTilt()
 }
 const picker=new T.Raycaster()
 const canvas=r.domElement
@@ -230,7 +245,7 @@ canvas.addEventListener('pointermove',e=>{
 })
 canvas.addEventListener('pointerup',e=>{
  const s=editing,d=s?.down
- if(!d||d.id!==e.pointerId||e.button!==0||s.original||(!s.selectPivot&&s.kind==='manual'))return
+ if(!d||d.id!==e.pointerId||e.button!==0||s.original||(!needsPivot(s)&&s.kind==='manual'))return
  s.down=null
  const rect=canvas.getBoundingClientRect()
  const mouse=new T.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2)
@@ -247,7 +262,7 @@ canvas.addEventListener('pointerup',e=>{
    if(delta<dist){p=v;dist=delta}
   }
  }
- if(s.selectPivot){s.custom=p;s.selectPivot=false}
+ if(needsPivot(s))s.custom=p
  else{
   const refs=savedRefs(s.kind)
   if(refs.length&&refs.at(-1).distanceTo(p)<active.bounds.getSize(new V()).length()*1e-7)return toast('选点太近，请换一个位置')

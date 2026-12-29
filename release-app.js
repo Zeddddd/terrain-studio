@@ -16,9 +16,10 @@ function render(){r.render(scene,cam);if(editing)drawReferences();else if(points
 orbit.addEventListener('change',render)
 function fit(top=false){
  if(active){
-  const box=active.bounds,d=box.getSize(new V()).length()
-  cam.near=d/10000;cam.far=d*20;orbit.target.copy(center)
-  cam.position.copy(center).addScaledVector((top?new V(0,1,1e-6):new V(.6,1.4,1)).normalize(),d*3)
+  const box=editing?active.rawBounds.clone().applyMatrix4(editing.original?identity:editing.matrix):active.bounds
+  const target=box.getCenter(new V()),d=box.getSize(new V()).length()
+  cam.near=d/10000;cam.far=d*20;orbit.target.copy(target)
+  cam.position.copy(target).addScaledVector((top?new V(0,1,1e-6):new V(.6,1.4,1)).normalize(),d*3)
   orbit.minZoom=1e-10;orbit.maxZoom=1e10;cam.zoom=1;cam.updateProjectionMatrix();orbit.update();cam.updateMatrixWorld()
   let extent=1e-10
   for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
@@ -154,7 +155,7 @@ on('clear',()=>{points=[];past=[];start('');update()})
 window.onkeydown=e=>{
  if($('modal').open)return
  if(editing){
-  if(e.key==='Escape')closeAlignment(false)
+  if(e.key==='Escape')return closeAlignment(false)
   if(editing.kind!=='manual'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input')){e.preventDefault();$('refUndo').click()}
   return
  }

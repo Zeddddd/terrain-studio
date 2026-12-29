@@ -13,9 +13,11 @@ function cutAttributes(P,U,I,edges,keep,width){
  function add(i){return map[i]>=0?map[i]:emit(point(i))}
  function split(poly,e){
   const a=[],b=[]
-  let u=poly.at(-1),d=e.dist(u[0],u[2])
+  let u=poly.at(-1),d=e.dist(u[0],u[2]),positive=false,negative=false
   for(const v of poly){
    let h=e.dist(v[0],v[2])
+   if(h>0)positive=true
+   if(h<0)negative=true
    if((d>0&&h<0)||(d<0&&h>0)){
     const t=d/(d-h),w=[]
     for(let j=0;j<3+width;j++)w.push(u[j]+(v[j]-u[j])*t)
@@ -25,7 +27,8 @@ function cutAttributes(P,U,I,edges,keep,width){
    if(h<=0)b.push(v)
    u=v;d=h
   }
-  return a.length===poly.length&&b.length===poly.length?[poly]:[a,b].filter(s=>s.length>=3)
+  // A cut through a vertex can produce two polygons with the original vertex count.
+  return positive&&negative?[a,b]:[poly]
  }
  for(let t=0;t<I.length;t+=3){
   let a=I[t],b=I[t+1],c=I[t+2],x=P[a*3],z=P[a*3+2],u=P[b*3],v=P[b*3+2],r=P[c*3],s=P[c*3+2]

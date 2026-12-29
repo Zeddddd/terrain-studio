@@ -1,12 +1,13 @@
 let pan=null,space=false
 function navTarget(e){return e.target===r.domElement||svg.contains(e.target)}
+function canNavigateCrop(){return !!active&&!editing&&!$('modal').open&&(!!tool||points.length>0)}
 function moveCamera(x,y){
  cam.position.x+=x;cam.position.z+=y;orbit.target.x+=x;orbit.target.z+=y
  cam.updateMatrixWorld();render()
 }
 window.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopImmediatePropagation();return}
- if(editing||!active||(!tool&&!points.length)||!navTarget(e)||drag||pan)return
+ if(!canNavigateCrop()||!navTarget(e)||drag||pan)return
  e.preventDefault();e.stopImmediatePropagation()
  const anchor=ground(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?view.clientHeight:1)
  cam.zoom=T.MathUtils.clamp(cam.zoom*Math.exp(-T.MathUtils.clamp(delta,-480,480)*.0025),orbit.minZoom,orbit.maxZoom)
@@ -18,7 +19,7 @@ window.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&['Equal','Minus','Digit0','NumpadAdd','NumpadSubtract','Numpad0'].includes(e.code)){
   e.preventDefault();e.stopImmediatePropagation();return
  }
- if(e.code==='Space'&&active&&(tool||points.length)&&!$('modal').open&&!e.target.matches('input,select,textarea')){
+ if(e.code==='Space'&&canNavigateCrop()&&!e.target.matches('input,select,textarea,[contenteditable=true]')){
   e.preventDefault();space=true;view.classList.add('grab')
  }
 },true)
@@ -31,9 +32,9 @@ function releasePan(){
 function releaseSpace(){space=false;view.classList.remove('grab')}
 window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace()})
 window.addEventListener('blur',()=>{releasePan();releaseSpace()})
-view.addEventListener('contextmenu',e=>{if(tool||points.length)e.preventDefault()})
+view.addEventListener('contextmenu',e=>{if(canNavigateCrop())e.preventDefault()})
 view.addEventListener('pointerdown',e=>{
- if(editing||(!tool&&!points.length)||!navTarget(e)||drag||pan||!(e.button===1||e.button===2||space&&e.button===0))return
+ if(!canNavigateCrop()||!navTarget(e)||drag||pan||!(e.button===1||e.button===2||space&&e.button===0))return
  e.stopImmediatePropagation();e.preventDefault()
  pan={id:e.pointerId,anchor:ground(e)}
  view.setPointerCapture(e.pointerId);view.classList.add('moving')

@@ -1,7 +1,7 @@
 {
   "name": "terrain-studio",
   "license": "GPL-3.0-only",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "scripts": {
     "build": "node build.cjs",

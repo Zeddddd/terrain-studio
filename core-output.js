@@ -124,6 +124,19 @@ function genericExport(){
   finally{back.textContent='返回工作台';abort();$('modal').removeEventListener('close',abort);run.disabled=false}
  }
 }
+function sampleFaces(model,matrix){
+ const stride=3*Math.max(1,Math.ceil(model.faces/50000)),v=new V(),result=[]
+ for(const {geometry:g} of model.parts){
+  const pos=g.attributes.position,index=g.index.array
+  for(let i=0;i<index.length;i+=stride){
+   const a=index[i],b=index[i+1],c=index[i+2]
+   v.set((pos.getX(a)+pos.getX(b)+pos.getX(c))/3,(pos.getY(a)+pos.getY(b)+pos.getY(c))/3,(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3)
+   if(matrix)v.applyMatrix4(matrix)
+   result.push([v.x,v.z])
+  }
+ }
+ return result
+}
 function applyModel(model){
  endComparison()
  const old=new Set()
@@ -135,15 +148,13 @@ function applyModel(model){
   mat.dispose()
  }
  old.forEach(m=>scene.remove(m))
- meshes.length=0;samples=[];active=model;enableScene(true)
+ meshes.length=0;active=model;samples=sampleFaces(model);enableScene(true)
  const {bounds,labels,images,faces,extras}=model
  const span=bounds.getSize(new V())
- bounds.getCenter(center);model.rawCenter=center.clone();txt('levelStatus','');grid.visible=false
+ bounds.getCenter(center);model.rawBounds=bounds.clone();txt('levelStatus','');grid.visible=false
  for(const {geometry,material} of model.parts){
   const mesh=new T.Mesh(geometry,material)
   scene.add(mesh);meshes.push([mesh,material])
-  const a=geometry.attributes.position,b=geometry.index.array
-  for(let i=0;i<b.length;i+=3*Math.max(1,Math.ceil(faces/50000)))samples.push([(a.getX(b[i])+a.getX(b[i+1])+a.getX(b[i+2]))/3,(a.getZ(b[i])+a.getZ(b[i+1])+a.getZ(b[i+2]))/3])
  }
  const size=model.bytes>1e6?(model.bytes/1e6).toFixed(2)+' MB':(model.bytes/1024).toFixed(1)+' KB'
  txt('projectName',model.name);txt('sourceKind',model.kind+' · '+labels.size+' 个分块')
