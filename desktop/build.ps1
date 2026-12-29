@@ -1,4 +1,5 @@
 $ErrorActionPreference='Stop'
+$env:PSModulePath="$PSHOME\Modules;$env:PSModulePath"
 Set-Location -LiteralPath $PSScriptRoot
 $version='1.0.4402.50'
 $hash='CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'

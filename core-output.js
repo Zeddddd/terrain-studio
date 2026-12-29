@@ -62,12 +62,17 @@ function genericExport(){
     return {left:Math.min(x,a),right:Math.max(x,a),min:Math.min(y,b),max:Math.max(y,b),dist:(u,v)=>(u-x)*(b-y)-(v-y)*(a-x)}
    })
    const groups=new Map(),extras={...model.extras}
+   if(model.alignment){
+    extras.correction=correctionMeta(model)
+    delete extras.clipLocalXY;delete extras.keepOutside
+   }
    if(p.length)Object.assign(extras,{clipLocalXY:p.map(([x,z])=>[x,-z]),keepOutside:outside})
    let total=0
    for(const [i,part] of model.parts.entries()){
     if(signal.aborted||!run.isConnected)return
     if(i%5===0){out.textContent='处理网格 '+(i+1)+' / '+model.parts.length;await tick()}
-    const geometry=p.length?clippedGeometry(part.geometry,edges,(x,z)=>inside([x,z],p)!==outside):part.geometry
+    const source=transformedGeometry(part.geometry,model)
+    const geometry=p.length?clippedGeometry(source,edges,(x,z)=>inside([x,z],p)!==outside):source
     if(!geometry)continue
     total+=geometry.index.count/3
     const key=mode==='merged'?'all':part.key
@@ -133,7 +138,7 @@ function applyModel(model){
  meshes.length=0;samples=[];active=model;enableScene(true)
  const {bounds,labels,images,faces,extras}=model
  const span=bounds.getSize(new V())
- bounds.getCenter(center);grid.visible=false
+ bounds.getCenter(center);model.rawCenter=center.clone();txt('levelStatus','');grid.visible=false
  for(const {geometry,material} of model.parts){
   const mesh=new T.Mesh(geometry,material)
   scene.add(mesh);meshes.push([mesh,material])
@@ -152,7 +157,7 @@ function applyModel(model){
  $('clear').click();show(0);fit();update()
 }
 on('importModel',()=>{
- dialog('打开本地模型','<p>选择静态 GLB、OBJ 与关联资源，或含 Data 和 metadata.xml 的 OSGB 目录。OBJ 按米读取。</p><div class=between>OBJ 向上轴<select id=axis><option value=z>Z 轴 · 航测</option><option value=y>Y 轴</option></select></div><p class=between>OSGB 读取深度<select id=depth><option value=0>仅根节点</option><option value=1>向下 1 级</option><option value=2 selected>向下 2 级</option><option value=3>向下 3 级</option><option value=4>向下 4 级</option><option value=5>向下 5 级</option><option value=32>最细可用层级</option></select></p><p class=between>OSGB 读取贴图上限<select id=osSide><option>256</option><option selected>512</option><option>1024</option><option>2048</option><option value=99999>原图</option></select></p><p>读取精度也限制导出精度。大项目先用浅层，最细层级建议先选单块。关闭窗口取消读取。</p><p class=row><button id=pickFiles>选择文件</button><button id=pickFolder>选择项目文件夹</button></p><p><label><input type=checkbox id=direct> OBJ / OSGB 大目录直接分块写入 GLB</label></p><p id=directHint hidden>跳过视窗和选区，按局部坐标逐块输出。右侧面数上限按每个 OBJ 或根瓦片计算，完成后生成报告。</p><button hidden id=writeNow class=cta>选择输出位置并开始</button><input hidden id=imports type=file multiple><input hidden id=folder type=file webkitdirectory multiple><p id=loadInfo class=a>也可将文件拖入三维视窗。浏览器版请先用小范围数据试转。</p>')
+ dialog('打开本地模型','<p>选择静态 GLB、OBJ 与关联资源，或含 Data 和 metadata.xml 的 OSGB 目录。OBJ 按米读取。</p><div class=between>OBJ 向上轴<select id=axis><option value=z>Z 轴 · 航测</option><option value=y>Y 轴</option></select></div><p class=between>OSGB 读取深度<select id=depth><option value=0>仅根节点</option><option value=1>向下 1 级</option><option value=2 selected>向下 2 级</option><option value=3>向下 3 级</option><option value=4>向下 4 级</option><option value=5>向下 5 级</option><option value=32>最细可用层级</option></select></p><p class=between>OSGB 读取贴图上限<select id=osSide><option>256</option><option selected>512</option><option>1024</option><option>2048</option><option value=99999>原图</option></select></p><p>读取精度也限制导出精度。大项目先用浅层，最细层级建议先选单块。关闭窗口取消读取。</p><p class=row><button id=pickFiles>选择文件</button><button id=pickFolder>选择项目文件夹</button></p><p><label><input type=checkbox id=direct> OBJ / OSGB 大目录直接分块写入 GLB</label></p><p id=directHint hidden>跳过视窗校正和选区，按局部坐标逐块输出。右侧面数上限按每个 OBJ 或根瓦片计算，完成后生成报告。</p><button hidden id=writeNow class=cta>选择输出位置并开始</button><input hidden id=imports type=file multiple><input hidden id=folder type=file webkitdirectory multiple><p id=loadInfo class=a>也可将文件拖入三维视窗。浏览器版请先用小范围数据试转。</p>')
  $('direct').onchange=()=>{$('directHint').hidden=!$('direct').checked;$('writeNow').hidden=true}
  on('pickFiles',()=>$('imports').click());on('pickFolder',()=>$('folder').click())
  for(const id of ['imports','folder'])$(id).onchange=e=>{const files=Array.from(e.target.files);e.target.value='';loadFiles(files)}
@@ -207,4 +212,4 @@ async function loadFiles(files){
  finally{delete info.dataset.busy}
 }
 view.ondragover=e=>e.preventDefault()
-view.ondrop=e=>{e.preventDefault();if(!$('importModel').disabled){$('importModel').click();loadFiles(Array.from(e.dataTransfer.files))}}
+view.ondrop=e=>{e.preventDefault();if(!editing&&!$('importModel').disabled){$('importModel').click();loadFiles(Array.from(e.dataTransfer.files))}}

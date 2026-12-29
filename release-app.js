@@ -1,4 +1,4 @@
-﻿import * as T from 'three'
+import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 const $=id=>document.getElementById(id),on=(id,f)=>$(id).onclick=f,val=id=>$(id).value,txt=(id,v)=>$(id).textContent=v
@@ -12,7 +12,7 @@ const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(-2,4,1);scene.add(
 const grid=new T.GridHelper(10000,100,0x66737c,0x71828f);grid.material.transparent=true;grid.material.opacity=.2;grid.visible=false
 let draft=[],points=[],tool='',mode=0,samples=[],fraction=1,timer,ready=false
 function toast(s){clearTimeout(timer);$('toast').hidden=false;txt('toast',s);timer=setTimeout(()=>$('toast').hidden=true,4200)}
-function render(){r.render(scene,cam);if(points.length||tool)mask()}
+function render(){r.render(scene,cam);if(editing)drawReferences();else if(points.length||tool)mask()}
 orbit.addEventListener('change',render)
 function fit(top=false){
  if(active){
@@ -153,6 +153,11 @@ on('finish',()=>{if(draft.length<3)return toast('请先绘制完整范围');poin
 on('clear',()=>{points=[];past=[];start('');update()})
 window.onkeydown=e=>{
  if($('modal').open)return
+ if(editing){
+  if(e.key==='Escape')closeAlignment(false)
+  if(editing.kind!=='manual'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input')){e.preventDefault();$('refUndo').click()}
+  return
+ }
  if(e.key==='Escape'&&drag)return stopDrag(true)
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}
  if(tool&&e.key=='Escape')start('')
@@ -173,9 +178,9 @@ $('file').onchange=async e=>{
  start('');past=[];points=p;fit(true);update();toast('已载入首条红线，请核对位置')
 }
 function dialog(t,s,save=false){txt('title',t);$('content').innerHTML=s;$('save').style.display=save?'flex':'none';$('modal').showModal()}
-on('help',()=>dialog('使用说明','<p>打开 OBJ、GLB 或 OSGB，可先裁切，再设置目标面数与贴图。选区支持拖动顶点和边中点加点。滚轮围绕光标缩放，右键、中键或空格加左键拖动平移。DXF 支持首条闭合直线 LWPOLYLINE。</p><p>源文件只读。OSGB 导入时按所选精度提取一层覆盖，缺块回退。顶部轻量化工具单独生成保留层级的 OSGB 目录。</p><p>GLB 支持内嵌纹理。OBJ 输出 ZIP。贴图重新编码，透明贴图保留 PNG。中心归零以源场景中心为准。大地坐标可能损失精度。</p>'))
+on('help',()=>dialog('使用说明','<p>打开 OBJ、GLB 或 OSGB，先用「模型校正」选取垂直线或水平面，计算并应用校正后再裁切。也可直接设置目标面数与贴图。选区支持拖动顶点和边中点加点。滚轮围绕光标缩放，右键、中键或空格加左键拖动平移。DXF 支持首条闭合直线 LWPOLYLINE。</p><p>源文件只读。OSGB 导入时按所选精度提取一层覆盖，缺块回退。顶部轻量化与大目录直写独立处理源文件，不应用工作区校正。</p><p>GLB 支持内嵌纹理。OBJ 输出 ZIP。贴图重新编码，透明贴图保留 PNG。中心归零以源场景中心为准。大地坐标可能损失精度。</p>'))
 on('review',genericExport)
 on('plan',()=>dialog('保存处理参数','<p>保存选区、坐标、格式和轻量化设置。</p>',true))
-on('save',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({project:active.name,organization:val('layout'),optimize:$('optimize').checked,format:val('format'),coordinate:val('coord'),epsg:(Number(/^EPSG:(\d+)$/i.exec(active.extras.SRS)?.[1])||null),origin:active.extras.SRSOrigin,polygonLocalXY:points.map(([x,z])=>[x,-z]),keep:val('keep'),targetFaces:10000*val('count'),maxTexture:+val('res'),quality:+val('quality'),lockBorders:$('lock').checked},null,2)],{type:'application/json'}));a.download=safe(active.name)+'-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)})
-on('reset',()=>{for(let k of ['keep','format','coord','layout'])$(k).selectedIndex=0;$('optimize').checked=$('lock').checked=true;$('clear').click();preset(1);show(0);fit()})
+on('save',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({project:active.name,correction:correctionMeta(active),organization:val('layout'),optimize:$('optimize').checked,format:val('format'),coordinate:val('coord'),epsg:(Number(/^EPSG:(\d+)$/i.exec(active.extras.SRS)?.[1])||null),origin:active.extras.SRSOrigin,polygonLocalXY:points.map(([x,z])=>[x,-z]),keep:val('keep'),targetFaces:10000*val('count'),maxTexture:+val('res'),quality:+val('quality'),lockBorders:$('lock').checked},null,2)],{type:'application/json'}));a.download=safe(active.name)+'-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)})
+on('reset',()=>{resetPlacement();for(let k of ['keep','format','coord','layout'])$(k).selectedIndex=0;$('optimize').checked=$('lock').checked=true;$('clear').click();preset(1);show(0);fit()})
 calc()

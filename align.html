@@ -1,0 +1,23 @@
+<aside id="alignPanel" hidden>
+<section>
+<div class="between"><strong>模型校正</strong><button id="alignCancel">取消</button></div>
+<div class="tabs" id="alignModes"><button data-kind="vertical">垂直线</button><button data-kind="plane">水平面</button><button data-kind="manual">手动</button></div>
+<p id="alignGuide"></p>
+<div id="pickOptions">
+<div class="row"><button id="refUndo">撤销点</button><button id="refClear">清空</button><label><input type="checkbox" id="snap" checked>吸附顶点</label></div>
+<div id="refInfo"></div>
+<button id="solve" class="wide">计算并预览</button>
+</div>
+</section>
+<section>
+<div class="between"><strong>旋转基点</strong><select id="pivotType"><option value="center">模型中心</option><option value="first">首个参考点</option><option value="pick">点选基点</option></select></div>
+<div class="between"><p id="pivotInfo"></p><button id="repick" hidden>重选</button></div>
+<div class="between"><strong>旋转角度</strong><button id="zero">恢复原始</button></div>
+<div id="angles"></div>
+<label><input id="guides" type="checkbox" checked> 水平网格与垂直辅助线</label>
+</section>
+<section class="applyBox">
+<div id="alignWarning"></div>
+<div class="row"><button id="before">对比原始</button><button id="applyTilt" class="cta">应用校正</button></div>
+</section>
+</aside>

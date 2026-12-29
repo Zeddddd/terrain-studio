@@ -6,7 +6,7 @@ function moveCamera(x,y){
 }
 window.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopImmediatePropagation();return}
- if(!active||(!tool&&!points.length)||!navTarget(e)||drag||pan)return
+ if(editing||!active||(!tool&&!points.length)||!navTarget(e)||drag||pan)return
  e.preventDefault();e.stopImmediatePropagation()
  const anchor=ground(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?view.clientHeight:1)
  cam.zoom=T.MathUtils.clamp(cam.zoom*Math.exp(-T.MathUtils.clamp(delta,-480,480)*.0025),orbit.minZoom,orbit.maxZoom)
@@ -33,7 +33,7 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace()})
 window.addEventListener('blur',()=>{releasePan();releaseSpace()})
 view.addEventListener('contextmenu',e=>{if(tool||points.length)e.preventDefault()})
 view.addEventListener('pointerdown',e=>{
- if((!tool&&!points.length)||!navTarget(e)||drag||pan||!(e.button===1||e.button===2||space&&e.button===0))return
+ if(editing||(!tool&&!points.length)||!navTarget(e)||drag||pan||!(e.button===1||e.button===2||space&&e.button===0))return
  e.stopImmediatePropagation();e.preventDefault()
  pan={id:e.pointerId,anchor:ground(e)}
  view.setPointerCapture(e.pointerId);view.classList.add('moving')
@@ -47,7 +47,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])view.addEve
  if(e.pointerId===pan?.id){e.stopImmediatePropagation();releasePan()}
 },true)
 function enableScene(enabled){
- for(const id of ['rect','poly','dxf','crop','review','plan','fit','plus','minus','topview','iso','keep'])$(id).disabled=!enabled
+ for(const id of ['alignOpen','rect','poly','dxf','crop','review','plan','fit','plus','minus','topview','iso','keep'])$(id).disabled=!enabled
  $('welcome').hidden=enabled
 }
 $('importModel').disabled=false

@@ -1,0 +1,23 @@
+#repick[hidden]{display:none}
+#alignPanel{border-left:1px solid var(--b)}
+#alignPanel section{padding:14px}
+#alignPanel button,#alignPanel select{padding:7px 9px}
+#alignPanel p{line-height:1.6;margin:10px 0}
+#alignModes{display:flex;margin-top:12px;gap:2px}
+#alignModes button,.applyBox button{flex:1}
+#alignPanel label{white-space:nowrap;display:flex;align-items:center;gap:2px}
+#angles>div{display:grid;grid-template-columns:24px minmax(40px,1fr) 85px;align-items:center;gap:8px;margin:13px 0}
+#angles input{min-width:0;margin:0;width:100%}
+#angles input[type=number]{border:1px solid #49535a;background:#15191e;border-radius:5px;padding:6px;font-variant-numeric:tabular-nums}
+#refInfo{max-height:114px;overflow:auto;font-size:12px;line-height:1.9;color:var(--a);white-space:pre-line;margin:10px 0}
+#alignWarning{font-size:12px;line-height:1.5;color:#efc385;margin-bottom:10px}
+#alignWarning:empty{display:none}
+#pivotInfo{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#alignPanel .applyBox{position:sticky;bottom:0;background:#1d2125;border-top:1px solid var(--b)}
+#referenceMarks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#levelStatus{line-height:1.55;margin:7px 0 0}
+#alignOpen{display:flex;align-items:center;gap:8px}
+#alignOpen:disabled{cursor:default}
+body.aligning #mask,body.aligning #settings,body.aligning #cutbar{display:none}
+body.aligning #view canvas{cursor:crosshair}
+body.aligning #hint{white-space:normal;text-align:center;width:max-content;max-width:95%}
