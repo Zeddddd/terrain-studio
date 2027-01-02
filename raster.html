@@ -1,0 +1,62 @@
+<dialog id="raster" aria-labelledby="rtTitle">
+ <div class="between rtBar">
+  <strong id="rtTitle">栅格处理 <small>DOM / DSM</small></strong>
+  <div class="row">
+   <button id="rtFiles">选择 TIFF 文件</button><button id="rtFolder">选择文件夹</button>
+   <button id="rtClose">返回工作台</button>
+  </div>
+ </div>
+ <input type="file" id="rtInput" multiple accept=".tif,.tiff" hidden>
+ <input type="file" id="rtTree" multiple webkitdirectory hidden>
+ <div class="rtShell">
+  <div class="rtLeft">
+   <div class="between">
+    <span id="rtCount">尚未选择栅格</span>
+    <div class="row"><button id="rtPreview" disabled>预览影像</button><button id="rtFull" disabled>全部范围</button></div>
+   </div>
+   <div id="rtStage">
+    <div id="rtEmpty"><strong>拼接分幅，生成完整栅格</strong>
+     <p>选择单幅或多幅 GeoTIFF，也可直接拖入文件。<br>同时处理 DOM 和 DSM 时，选择它们的上级文件夹。</p>
+     <button class="cta" id="rtBrowse">打开栅格文件夹</button>
+    </div>
+    <canvas id="rtMap" hidden></canvas>
+   </div>
+   <p id="rtTip">支持带定位信息的北向 GeoTIFF。相邻图幅须使用相同坐标系和分辨率。</p>
+   <div id="rtGuard" hidden>
+    <strong>严格对齐</strong>　<span id="rtWarning"></span>
+    <label><input id="rtAllow" type="checkbox"> 允许本次按最近邻对齐或降采样</label>
+   </div>
+  </div>
+  <div class="rtRight">
+   <div class="between"><strong>输出方式</strong></div>
+   <select id="rtMode" class="wide" aria-label="输出方式">
+    <option value="merge">合并 / 裁切 GeoTIFF</option><option value="tiles">重新分幅 GeoTIFF</option>
+    <option value="vrt">虚拟镶嵌 · VRT 便携包</option>
+    <option value="image">普通图片 · PNG / JPEG</option><option value="dxf">等高线 · DXF</option><option value="mesh">三维表面 · GLB / OBJ</option>
+   </select>
+   <div class="between">数据图层<select id="rtLayer" aria-label="数据图层"><option>DOM</option><option>DSM</option><option value="both">DOM + DSM</option></select></div>
+   <div class="between" id="rtSideRow">图幅边长（像素）<input id="rtSide" type="number" min="64" max="8192" value="4096"></div>
+   <div class="between" id="rtImageRow">图片格式<select id="rtFormat"><option value="png">PNG</option><option value="jpg">JPEG</option></select></div>
+   <div class="between" id="rtQualityRow">JPEG 质量<input id="rtQuality" type="number" min="1" max="100" value="90"></div>
+   <div class="between" id="rtIntervalRow">等高距（米）<input id="rtInterval" type="number" min="0.001" step="any" value="2"></div>
+   <label id="rtTexRow"><input id="rtTexture" type="checkbox" checked> 叠加 DOM 贴图</label>
+   <label id="rtCompRow"><input id="rtCompress" type="checkbox" checked> 无损压缩 · Deflate</label>
+   <label id="rtSidecarsRow"><input id="rtSidecars" type="checkbox"> 附带 .tfw 和 .prj 定位文件（ZIP）</label>
+   <div id="rtBounds">
+   <hr>
+   <strong>裁切范围 <small>原图像素 · 左上角起算</small></strong>
+   <div class="rtCoords">
+    <label>左<input type="number" id="rtX" min="0" value="0"></label><label>上<input type="number" id="rtY" min="0" value="0"></label>
+    <label>宽<input type="number" id="rtW" min="1"></label><label>高<input type="number" id="rtH" min="1"></label>
+   </div>
+   <div class="between">每隔多少像素采样<input id="rtStep" type="number" min="1" max="100000" value="1"></div>
+   <div id="rtSize" class="a"></div>
+   </div>
+   <p id="rtNote"></p>
+  </div>
+ </div>
+ <div class="between rtBar">
+  <span id="rtStatus" role="status">请选择数据</span>
+  <button class="cta" id="rtRun" disabled>生成 GeoTIFF</button>
+ </div>
+</dialog>

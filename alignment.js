@@ -79,7 +79,7 @@ function openAlignment(){
  editing={origin:active.rawBounds.getCenter(new V()),dirty:false,kind:state?.kind||'vertical',angles:state?.angles.slice()||[0,0,0],
   vertical:state?.vertical.slice()||[],plane:state?.plane.slice()||[],pivotType:state?.pivotType||'center',
   matrix:state?.matrix||identity,custom:state?.custom,original:false,blocked:[],down:null}
- for(const id of ['rect','poly','clear','keep','dxf','crop','review','reset','importModel','osgb','alignOpen']){
+ for(const id of ['rect','poly','clear','keep','dxf','crop','review','reset','importModel','osgb','rasterOpen','alignOpen']){
   if(!$(id).disabled){editing.blocked.push(id);$(id).disabled=true}
  }
  $('alignPanel').hidden=false;document.body.classList.add('aligning')
